@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>じぶん当てクイズ</title>
+<style>
+:root{
+  --bg:#eef3fb; --card:#ffffff; --ink:#1d2433; --sub:#6b7488;
+  --blue:#7fa8ea; --blue-soft:#dbe7fb; --yellow:#fde27a; --green:#8fd69a; --pink:#f59ab0; --line:#1d2433;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    color-scheme: dark;
+    --bg:#161b26; --card:#232a39; --ink:#f1f4fa; --sub:#a3abbd;
+    --blue:#6f98dc; --blue-soft:#2c3a55; --yellow:#e9c95a; --green:#6cbf7a; --pink:#e07a93; --line:#f1f4fa;
+  }
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--ink);font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;display:flex;justify-content:center}
+.app{width:100%;max-width:420px;min-height:100vh;position:relative;overflow:hidden;padding:20px 16px 32px;display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;gap:8px}
+.bar h1{font-size:17px}
+.pill{font-size:12px;color:var(--sub);background:var(--card);border:2px solid var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap}
+#main{flex:1;display:flex;flex-direction:column}
+.screen{flex:1;display:flex;flex-direction:column;animation:slide .35s ease both}
+@keyframes slide{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:none}}
+
+.hero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;margin:10px 0 22px}
+.logo{font-size:34px;font-weight:800;line-height:1.25}
+.logo span{display:inline-block;animation:bounce 1.6s ease-in-out infinite}
+.tag{color:var(--sub);font-size:14px;line-height:1.7;text-align:center}
+.av{width:52px;height:52px;flex:none;border-radius:50%;border:2.5px solid var(--line);display:grid;place-items:center;font-weight:800;font-size:19px;color:#1d2433;position:relative}
+.av.sm{width:38px;height:38px;font-size:15px}
+.btn{width:100%;border:2.5px solid var(--line);border-radius:16px;padding:15px;font:inherit;font-size:17px;font-weight:800;
+  background:var(--blue);color:#fff;box-shadow:0 4px 0 var(--line);cursor:pointer;transition:transform .08s,box-shadow .08s}
+.btn:active{transform:translateY(4px);box-shadow:0 0 0 var(--line)}
+.btn:disabled{opacity:.45;cursor:default;transform:none;box-shadow:0 4px 0 var(--line)}
+.btn.ghost{background:var(--card);color:var(--ink)}
+.btn.yellow{background:var(--yellow);color:#1d2433}
+.link{background:none;border:none;font:inherit;font-size:14px;color:var(--sub);text-decoration:underline;cursor:pointer;padding:8px;align-self:center}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:14px;font-weight:700;margin-bottom:6px}
+input{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:2.5px solid var(--line);border-radius:14px;padding:12px 14px;outline:none}
+input:focus{background:var(--blue-soft)}
+input::placeholder{color:var(--sub)}
+.or{display:flex;align-items:center;gap:10px;color:var(--sub);font-size:13px;margin:20px 0}
+.or:before,.or:after{content:"";flex:1;height:2px;background:var(--line);opacity:.15}
+.row2{display:flex;gap:10px}
+.row2 input{flex:1;text-transform:uppercase;letter-spacing:.2em;font-weight:800;text-align:center}
+.row2 .btn{width:auto;padding:12px 18px;font-size:15px}
+.err{color:var(--pink);font-size:13px;min-height:20px;margin-top:8px;text-align:center}
+.mode{margin-top:auto;padding-top:20px;text-align:center;font-size:11px;color:var(--sub)}
+
+.codebox{background:var(--yellow);color:#1d2433;border:2.5px solid var(--line);border-radius:18px;padding:14px;text-align:center;box-shadow:0 5px 0 var(--line);margin-bottom:12px}
+.codebox small{display:block;font-size:12px}
+.codebox b{font-size:34px;letter-spacing:.25em}
+.plist{display:flex;flex-direction:column;gap:8px;margin:14px 0}
+.prow{display:flex;align-items:center;gap:12px;background:var(--card);border:2.5px solid var(--line);border-radius:14px;padding:9px 12px}
+.prow .nm{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prow .st{font-size:12px;color:var(--sub)}
+.prow .st.ok{color:#2f9a46;font-weight:800}
+.badge{font-size:10px;background:var(--blue-soft);border-radius:6px;padding:1px 5px;margin-left:4px;color:var(--ink)}
+.note{font-size:12px;color:var(--sub);text-align:center;margin:4px 0 12px;line-height:1.6}
+.bottom{margin-top:auto;display:flex;flex-direction:column;gap:6px}
+
+.qhead{font-size:13px;color:var(--sub);margin-bottom:8px}
+.answer{background:var(--yellow);border:2.5px solid var(--line);border-radius:18px;padding:22px 16px;text-align:center;color:#1d2433;box-shadow:0 5px 0 var(--line)}
+.answer small{display:block;font-size:13px;margin-bottom:8px}
+.answer b{font-size:23px;line-height:1.4;word-break:break-word}
+.ask{text-align:center;font-weight:800;font-size:18px;margin:24px 0 14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.opt{display:flex;align-items:center;gap:8px;background:var(--card);border:2.5px solid var(--line);border-radius:16px;padding:10px;
+  font:inherit;font-size:15px;font-weight:700;color:var(--ink);cursor:pointer;transition:background .2s,transform .15s,opacity .2s;text-align:left;min-width:0}
+.opt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.opt.pick{background:var(--blue-soft);transform:scale(1.04)}
+.opt.dim{opacity:.45}
+.mine{background:var(--card);border:2.5px dashed var(--line);border-radius:16px;padding:18px;text-align:center;line-height:1.7}
+.wait{text-align:center;color:var(--sub);font-size:14px;margin:18px 0 12px;min-height:22px}
+.dots i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--sub);margin:0 3px;animation:blink 1s infinite}
+.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+
+.res{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px}
+.drum{font-size:15px;color:var(--sub);margin-top:6px}
+.big{width:96px;height:96px;font-size:38px;animation:pop .5s cubic-bezier(.3,1.6,.5,1) both}
+.who{font-size:20px;font-weight:800}
+.verdict{font-size:30px;font-weight:800;animation:pop .5s .25s cubic-bezier(.3,1.6,.5,1) both}
+.verdict.ok{color:#2f9a46}.verdict.ng{color:var(--pink)}
+.pt{background:var(--green);color:#1d2433;border:2.5px solid var(--line);border-radius:999px;padding:4px 16px;font-weight:800;animation:pop .5s .45s both}
+.ans{font-size:14px;color:var(--sub);animation:pop .5s .45s both}
+.hits{font-size:14px;line-height:1.6}
+.bubble{position:relative;background:var(--card);border:2.5px solid var(--line);border-radius:18px;padding:14px 16px;font-size:15px;line-height:1.6;
+  text-align:left;width:100%;margin:8px 0 14px;animation:up .4s 1s both}
+.bubble:before{content:"";position:absolute;top:-11px;left:40px;border:9px solid transparent;border-bottom-color:var(--line);border-top:0}
+
+.rank{display:flex;flex-direction:column;gap:10px;margin:8px 0 18px}
+.rrow{display:flex;align-items:center;gap:12px;background:var(--card);border:2.5px solid var(--line);border-radius:14px;padding:10px 14px;opacity:0;animation:up .4s forwards}
+.rrow .no{width:22px;font-weight:800;color:var(--sub)}
+.rrow .nm{flex:1;font-weight:700}
+.rrow .sc{font-weight:800;font-size:18px}
+.confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.confetti i{position:absolute;top:-12px;width:8px;height:12px;border-radius:2px;animation:fall 1.6s linear forwards}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none}
+.toast.show{opacity:1}
+
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes blink{0%,100%{opacity:.25}50%{opacity:1}}
+@keyframes pop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rrow{opacity:1}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="bar"><h1>じぶん当てクイズ</h1><span class="pill" id="pill">ようこそ</span></div>
+  <div id="main"></div>
+</div>
+<div class="confetti" id="conf"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+(async () => {
+/* ============================================================
+   ★ Firebase の設定をここに貼り付けてください ★
+   （null のままだと「テストモード」：同じブラウザのタブ同士でだけ動きます）
+   ============================================================ */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDuUfEZazV_cs6vsYin6hr8YEw76iorNFc",
+  authDomain: "jibun-quiz.firebaseapp.com",
+  databaseURL: "https://jibun-quiz-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "jibun-quiz",
+  storageBucket: "jibun-quiz.firebasestorage.app",
+  messagingSenderId: "123836886006",
+  appId: "1:123836886006:web:7f388b8b53e09baad1b5d7"
+};
+
+/* 質問の題目庫：[質問, 回答の例] — 自由に追加・変更してOK */
+const BANK = [
+  ["最近ハマっていることは？", "一人でサウナに行く"],
+  ["休日の過ごし方は？", "朝からパン屋めぐり"],
+  ["最近うれしかったことは？", "近所の猫になつかれた"],
+  ["子どものころの夢は？", "ケーキ屋さん"],
+  ["好きな食べ物は？", "たこ焼き"],
+  ["苦手な食べ物は？", "セロリ"],
+  ["コンビニでよく買うものは？", "からあげクン"],
+  ["朝ごはんはいつも何を食べる？", "食べない派"],
+  ["カラオケの十八番は？", "アニソン"],
+  ["行ってみたい国は？", "アイスランド"],
+  ["ちょっと自慢できる特技は？", "早口言葉"],
+  ["最近見てよかった映画・ドラマは？", "ジブリ作品"],
+  ["スマホでよく使うアプリは？", "地図アプリ"],
+  ["自分を動物にたとえると？", "ナマケモノ"],
+  ["無人島に1つだけ持っていくなら？", "包丁"],
+  ["最近買ってよかったものは？", "電気毛布"],
+  ["好きな季節とその理由は？", "冬、こたつがあるから"],
+  ["ついやってしまうクセは？", "ペン回し"],
+  ["休みの日に起きる時間は？", "お昼すぎ"],
+  ["今いちばん欲しいものは？", "新しいイヤホン"],
+  ["最近ちょっと失敗したことは？", "電車を逆方向に乗った"],
+  ["好きな飲み物は？", "ほうじ茶ラテ"],
+  ["1億円あったら何に使う？", "世界一周旅行"],
+  ["リラックスできる場所は？", "お風呂"],
+  ["学生のうちにやりたいことは？", "留学"],
+  ["最近ハマっている音楽は？", "シティポップ"],
+  ["小さいころ習っていたことは？", "ピアノ"],
+  ["これだけは譲れないこだわりは？", "目玉焼きは半熟"],
+  ["好きなおにぎりの具は？", "ツナマヨ"],
+  ["ペットにするなら何がいい？", "カピバラ"]
+];
+const pickQs = () => shuffle([...BANK.keys()]).slice(0, 3);
+const COLORS = ["#f7c59f","#a9d8f5","#c6e6a0","#f3b6cf","#d7c4f2","#fde27a","#9fe0d3","#f5b38a"];
+const MAX_ROUNDS = 10;
+
+/* ---------- small helpers ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = {
+  get(k, session){ try{ return (session ? sessionStorage : localStorage).getItem(k); }catch{ return null; } },
+  set(k, v, session){ try{ (session ? sessionStorage : localStorage).setItem(k, v); }catch{} },
+  del(k){ try{ localStorage.removeItem(k); }catch{} }
+};
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.remove("show"),1800); }
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function confetti(){
+  const c=$("conf"); c.innerHTML="";
+  for(let k=0;k<36;k++){ const e=document.createElement("i"); e.style.left=Math.random()*100+"%"; e.style.background=["#fde27a","#7fa8ea","#8fd69a","#f59ab0"][k%4]; e.style.animationDelay=Math.random()*.4+"s"; c.appendChild(e); }
+  setTimeout(()=>c.innerHTML="",2200);
+}
+
+/* ---------- backend: Firebase (online) or localStorage (test) ---------- */
+let backend;
+async function initBackend(){
+  if (FIREBASE_CONFIG){
+    const fa = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+    const fd = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js");
+    const db = fd.getDatabase(fa.initializeApp(FIREBASE_CONFIG));
+    backend = {
+      online: true,
+      watch: (code, cb) => fd.onValue(fd.ref(db, "rooms/"+code), s => cb(s.val())),
+      set:   (path, val) => fd.set(fd.ref(db, path), val),
+      update:(path, obj) => fd.update(fd.ref(db, path), obj),
+      get:   async path => (await fd.get(fd.ref(db, path))).val()
+    };
+  } else {
+    const LK = "jq_local_db", subs = new Set();
+    let mem = {};
+    const read = () => { try{ return JSON.parse(localStorage.getItem(LK)) || mem; }catch{ return mem; } };
+    const write = all => { mem = all; try{ localStorage.setItem(LK, JSON.stringify(all)); }catch{} };
+    const emit = () => subs.forEach(f => f());
+    try{ addEventListener("storage", e => { if (e.key === LK) emit(); }); }catch{}
+    const setPath = (path, val) => {
+      const all = read(), ks = path.split("/"); let o = all;
+      for (let i=0;i<ks.length-1;i++){ o = (o[ks[i]] && typeof o[ks[i]]==="object") ? o[ks[i]] : (o[ks[i]] = {}); }
+      if (val === null || val === undefined) delete o[ks.at(-1)]; else o[ks.at(-1)] = JSON.parse(JSON.stringify(val));
+      write(all);
+    };
+    backend = {
+      online: false,
+      watch(code, cb){ const f = () => { let o = read(); cb(o.rooms?.[code] ?? null); }; subs.add(f); f(); return () => subs.delete(f); },
+      async set(path, val){ setPath(path, val); emit(); },
+      async update(path, obj){ for (const k in obj) setPath(path+"/"+k, obj[k]); emit(); },
+      async get(path){ let o = read(); for (const k of path.split("/")) o = o?.[k]; return o ?? null; }
+    };
+  }
+}
+
+/* ---------- identity ---------- */
+let pid, code = null, room = null, unwatch = null, editing = false, curKey = "";
+function initId(){
+  const session = !backend.online;  // test mode: each tab is a different player
+  pid = store.get("jq_pid", session);
+  if (!pid){ pid = Math.random().toString(36).slice(2, 10); store.set("jq_pid", pid, session); }
+}
+const R = () => "rooms/" + code;
+const isHost = () => room?.host === pid;
+const players = () => Object.entries(room?.players || {}).map(([id,p]) => ({id, ...p})).sort((a,b)=>(a.t||0)-(b.t||0));
+const P = id => room?.players?.[id] || {name:"?", c:0};
+const answered = p => p?.ag === room?.gen && Array.isArray(p?.a) && p.a.length === 3 && p.a.every(x => String(x).trim());
+function avatar(id, cls=""){
+  const p = P(id);
+  return `<div class="av ${cls}" style="background:${COLORS[(p.c||0)%COLORS.length]}">${esc([...(p.name||"?")][0])}</div>`;
+}
+function scores(upto){
+  const s = {}; (room.gp || []).forEach(id => s[id] = 0);
+  (room.order || []).slice(0, upto).forEach((o, i) => {
+    const v = room.votes?.["r"+i] || {};
+    for (const id in v) if (v[id] === o.p && id in s) s[id]++;
+  });
+  return s;
+}
+
+/* ---------- screens ---------- */
+function show(html){ $("main").innerHTML = `<section class="screen">${html}</section>`; }
+
+function homeScreen(prefill = "", errMsg = ""){
+  curKey = "home"; $("pill").textContent = "ようこそ";
+  const name = store.get("jq_name") || "";
+  show(`
+    <div class="hero">
+      <div class="logo"><span>じ</span><span style="animation-delay:.1s">ぶ</span><span style="animation-delay:.2s">ん</span><br>当てクイズ</div>
+      <p class="tag">みんなの回答から<br>「その人らしさ」を当てよう</p>
+    </div>
+    <div class="field"><label>あなたのニックネーム</label><input id="name" maxlength="10" placeholder="例：はるか" value="${esc(name)}" autocomplete="off"></div>
+    <button class="btn" id="createBtn">グループをつくる</button>
+    <div class="or">またはグループコードで参加</div>
+    ${prefill ? `<p class="note">招待されたグループのコードが入っています</p>` : ""}
+    <div class="row2"><input id="code" maxlength="4" placeholder="ABCD" value="${esc(prefill)}" autocomplete="off"><button class="btn yellow" id="joinBtn">参加</button></div>
+    <p class="err" id="err">${esc(errMsg)}</p>
+    <p class="mode">${backend.online ? "オンライン" : "テストモード：同じブラウザのタブ同士で動作中"}</p>`);
+  const getName = () => { const n = $("name").value.trim(); if (!n){ $("err").textContent = "ニックネームを入れてね"; $("name").focus(); } else store.set("jq_name", n); return n; };
+  $("createBtn").onclick = async () => { const n = getName(); if (n) await createRoom(n); };
+  $("joinBtn").onclick = async () => { const n = getName(); const c = $("code").value.trim().toUpperCase(); if (!n) return; if (c.length !== 4){ $("err").textContent = "4文字のコードを入れてね"; return; } await joinRoom(c, n); };
+  $("code").onkeydown = e => { if (e.key === "Enter") $("joinBtn").click(); };
+}
+
+function answerScreen(){
+  const me = P(pid), a = me.ag === room.gen ? (me.a || []) : [];
+  show(`
+    <p class="qhead">第${room.gen}ゲームの質問</p>
+    <p class="tag" style="text-align:left;margin-bottom:14px">質問はゲームごとにランダムで変わります。気軽に答えてね！<br>前日に答えておいて、当日また同じリンクを開いてもOK。</p>
+    ${room.qs.map((q,i)=>`<div class="field"><label>Q${i+1}. ${BANK[q][0]}</label><input id="a${i}" maxlength="30" placeholder="例：${BANK[q][1]}" value="${esc(a[i]||"")}" autocomplete="off"></div>`).join("")}
+    <p class="note">回答はクイズ当日まで誰のものか秘密です</p>
+    <div class="bottom"><button class="btn" id="sendBtn">回答を送信</button></div>`);
+  $("sendBtn").onclick = async () => {
+    const ans = [0,1,2].map(i => $("a"+i).value.trim());
+    const empty = ans.findIndex(x => !x);
+    if (empty >= 0){ $("a"+empty).focus(); toast("全部の質問に答えてね"); return; }
+    editing = false;
+    await backend.update(R()+"/players/"+pid, {a: ans, ag: room.gen});
+    toast("送信しました！");
+  };
+}
+
+function lobbyScreen(){
+  show(`
+    <div class="codebox"><small>グループコード</small><b>${esc(code)}</b></div>
+    <button class="btn ghost" id="shareBtn" style="padding:10px;font-size:15px">招待リンクを送る</button>
+    <div class="plist" id="plist"></div>
+    <p class="note" id="lnote"></p>
+    <div class="bottom" id="lbottom"></div>`);
+  $("shareBtn").onclick = share;
+  lobbyUpdate();
+}
+function lobbyUpdate(){
+  const ps = players(), done = ps.filter(answered);
+  $("plist").innerHTML = ps.map(p => `
+    <div class="prow">${avatar(p.id,"sm")}<span class="nm">${esc(p.name)}${p.id===room.host?'<span class="badge">ホスト</span>':''}${p.id===pid?'<span class="badge">あなた</span>':''}</span>
+    <span class="st ${answered(p)?"ok":""}">${answered(p)?"回答ずみ ✓":"回答中…"}</span></div>`).join("");
+  $("lnote").textContent = `第${room.gen}ゲーム｜` + (done.length < 3 ? `3人以上の回答がそろうと始められます（いま${done.length}人）` : `${done.length}人の回答がそろいました！`);
+  $("lbottom").innerHTML = (isHost()
+    ? `<button class="btn" id="startBtn" ${done.length<3?"disabled":""}>ゲームスタート</button>`
+    : `<p class="wait">ホストがスタートするのを待っています <span class="dots"><i></i><i></i><i></i></span></p>`)
+    + `<button class="link" id="editBtn">自分の回答を直す</button><button class="link" id="leaveBtn">グループをぬける</button>`;
+  if (isHost()) $("startBtn").onclick = startGame;
+  $("editBtn").onclick = () => { editing = true; render(); };
+  $("leaveBtn").onclick = leaveRoom;
+}
+
+function playScreen(){
+  const i = room.round, o = room.order[i], gp = room.gp || [];
+  const inGame = gp.includes(pid), mine = o.p === pid;
+  show(`
+    <p class="qhead">第${i+1}問 / ${room.order.length}問</p>
+    <div class="answer"><small>Q. ${BANK[room.qs[o.q]][0]}</small><b>${esc(P(o.p).a?.[o.q])}</b></div>
+    <p class="ask">これは誰の回答？</p>
+    ${!inGame ? `<div class="mine">今回は観戦中です👀<br>次のゲームから参加できます</div>`
+      : mine ? `<div class="mine">これは<b>あなたの回答</b>！<br>バレないように、ポーカーフェイスで🤫</div>`
+      : `<div class="grid" id="opts">${gp.filter(id=>id!==pid).map(id=>`<button class="opt" data-id="${esc(id)}">${avatar(id,"sm")}<span>${esc(P(id).name)}</span></button>`).join("")}</div>`}
+    <p class="wait" id="wait"></p>
+    <div class="bottom">${isHost() ? `<button class="btn ghost" id="revealBtn">答えを見る</button>` : ""}</div>`);
+  document.querySelectorAll(".opt").forEach(b => b.onclick = () => backend.set(R()+"/votes/r"+i+"/"+pid, b.dataset.id));
+  if (isHost()) $("revealBtn").onclick = () => backend.update(R(), {phase:"reveal"});
+  playUpdate();
+}
+function playUpdate(){
+  const i = room.round, o = room.order[i];
+  const voters = (room.gp||[]).filter(id => id !== o.p), v = room.votes?.["r"+i] || {};
+  const n = voters.filter(id => v[id]).length;
+  const myVote = v[pid];
+  document.querySelectorAll(".opt").forEach(b => { b.classList.toggle("pick", b.dataset.id===myVote); b.classList.toggle("dim", !!myVote && b.dataset.id!==myVote); });
+  $("wait").innerHTML = n >= voters.length ? "全員投票しました！" : `投票 ${n} / ${voters.length}人 <span class="dots"><i></i><i></i><i></i></span>`;
+  if (isHost() && voters.length && n >= voters.length && !playUpdate.sent?.[i]){
+    (playUpdate.sent ||= {})[i] = true;
+    setTimeout(() => backend.update(R(), {phase:"reveal"}), 900);
+  }
+}
+
+function revealScreen(){
+  const i = room.round, o = room.order[i], v = room.votes?.["r"+i] || {};
+  const myVote = v[pid], inGame = (room.gp||[]).includes(pid);
+  const hits = Object.keys(v).filter(id => v[id] === o.p);
+  let mid = "";
+  if (o.p === pid) mid = `<p class="verdict ok">あなたでした！</p><p class="ans">${hits.length}人に当てられました</p>`;
+  else if (myVote === o.p) mid = `<p class="verdict ok">正解！</p><span class="pt">+1pt</span>`;
+  else if (inGame) mid = `<p class="verdict ng">ざんねん！</p><p class="ans">${myVote ? `あなたの予想：${esc(P(myVote).name)}さん` : "投票しませんでした"}</p>`;
+  const last = i >= room.order.length - 1;
+  show(`
+    <div class="res">
+      <p class="drum">「${esc(P(o.p).a?.[o.q])}」は…</p>
+      ${avatar(o.p,"big")}
+      <p class="who">${esc(P(o.p).name)}さん</p>
+      ${mid}
+      <p class="hits">当てた人：${hits.length ? hits.map(id=>esc(P(id).name)).join("、") : "だれもいない！"}</p>
+      <div class="bubble">🎤 <b>${esc(P(o.p).name)}さん</b>、この回答についてひとこと話してね！<br><span style="color:var(--sub);font-size:13px">きっかけは？どんなところが好き？</span></div>
+    </div>
+    <div class="bottom">${isHost() ? `<button class="btn" id="nextBtn">${last ? "結果を見る" : "次の問題へ"}</button>`
+      : `<p class="wait">ホストが次へ進むのを待っています <span class="dots"><i></i><i></i><i></i></span></p>`}</div>`);
+  if (myVote === o.p) confetti();
+  if (isHost()) $("nextBtn").onclick = () => backend.update(R(), last ? {phase:"end"} : {phase:"play", round:i+1});
+}
+
+function endScreen(){
+  const s = scores(room.order.length);
+  const list = Object.keys(s).sort((a,b)=>s[b]-s[a]);
+  let rank = 0, prev = null;
+  show(`
+    <p class="ask" style="margin-top:0">結果発表 🎉</p>
+    <div class="rank">${list.map((id,k)=>{ if (s[id]!==prev){ rank=k+1; prev=s[id]; }
+      return `<div class="rrow" style="animation-delay:${k*.15}s"><span class="no">${rank}</span>${avatar(id,"sm")}<span class="nm">${esc(P(id).name)}${id===pid?'<span class="badge">あなた</span>':''}</span><span class="sc">${s[id]}pt</span></div>`; }).join("")}</div>
+    <p class="note">気になった話を、本人にもっと聞いてみよう！</p>
+    <div class="bottom">${isHost() ? `<button class="btn" id="againBtn">もう一度あそぶ</button>` : `<p class="wait">ホストが次のゲームを準備中…</p>`}
+    <button class="link" id="leaveBtn">グループをぬける</button></div>`);
+  if (list[0] && s[list[0]] > 0 && s[pid] === s[list[0]]) confetti();
+  if (isHost()) $("againBtn").onclick = () => backend.update(R(), {phase:"lobby", round:0, order:null, gp:null, votes:null, gen:(room.gen||1)+1, qs:pickQs()});
+  $("leaveBtn").onclick = leaveRoom;
+}
+
+/* ---------- render loop ---------- */
+function keyOf(){
+  if (!room || !room.players?.[pid]) return "gone";
+  if (room.phase === "lobby") return (editing || !answered(P(pid))) ? "answer" : "lobby";
+  if (room.phase === "play")   return "play-" + room.round;
+  if (room.phase === "reveal") return "reveal-" + room.round;
+  return "end";
+}
+function render(){
+  const k = keyOf();
+  if (k === "gone"){ const c = code; leaveRoom(); homeScreen("", room ? "グループから外れました" : `グループ「${c}」が見つかりません`); return; }
+  $("pill").textContent = "グループ " + code;
+  if (k === curKey){ if (k === "lobby") lobbyUpdate(); else if (k.startsWith("play")) playUpdate(); return; }
+  curKey = k;
+  if (k === "answer") answerScreen();
+  else if (k === "lobby") lobbyScreen();
+  else if (k.startsWith("play")) playScreen();
+  else if (k.startsWith("reveal")) revealScreen();
+  else endScreen();
+}
+
+/* ---------- actions ---------- */
+function enter(c){
+  code = c; store.set("jq_room", c); curKey = "";
+  try{ history.replaceState(null, "", location.pathname + "?room=" + c); }catch{}
+  unwatch?.(); unwatch = backend.watch(c, r => { room = r; render(); });
+}
+async function createRoom(name){
+  const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  let c; do { c = Array.from({length:4}, () => chars[Math.floor(Math.random()*chars.length)]).join(""); } while (await backend.get("rooms/"+c));
+  await backend.set("rooms/"+c, {host:pid, phase:"lobby", round:0, gen:1, qs:pickQs(), created:Date.now(), players:{[pid]:{name, c:0, t:Date.now()}}});
+  enter(c);
+}
+async function joinRoom(c, name){
+  const r = await backend.get("rooms/"+c);
+  if (!r){ homeScreen("", `グループ「${c}」が見つかりません`); return; }
+  const me = r.players?.[pid];
+  if (!me) await backend.set("rooms/"+c+"/players/"+pid, {name, c:Object.keys(r.players||{}).length, t:Date.now()});
+  else if (me.name !== name) await backend.set("rooms/"+c+"/players/"+pid+"/name", name);
+  enter(c);
+}
+function leaveRoom(){
+  unwatch?.(); unwatch = null; room = null; code = null; editing = false;
+  store.del("jq_room"); try{ history.replaceState(null, "", location.pathname); }catch{}
+  homeScreen();
+}
+async function startGame(){
+  const gp = players().filter(answered).map(p => p.id);
+  if (gp.length < 3) return;
+  // 全員が同じ回数ずつ出題される：k周 × 人数（できるだけ MAX_ROUNDS 以内、最低1周）
+  const n = gp.length, k = Math.min(3, Math.max(1, Math.floor(MAX_ROUNDS / n)));
+  const qOf = Object.fromEntries(gp.map(p => [p, shuffle([0,1,2])]));
+  const order = [];
+  for (let c=0; c<k; c++){
+    const cyc = shuffle([...gp]);
+    if (order.length && cyc[0] === order.at(-1).p) [cyc[0], cyc[1]] = [cyc[1], cyc[0]];  // 同じ人が連続しない
+    cyc.forEach(p => order.push({p, q: qOf[p][c]}));
+  }
+  playUpdate.sent = {};
+  await backend.update(R(), {gp, order, round:0, votes:null, phase:"play"});
+}
+async function share(){
+  const url = location.origin + location.pathname + "?room=" + code;
+  const text = `じぶん当てクイズで遊ぼう！グループコード：${code}`;
+  try{ if (navigator.share){ await navigator.share({title:"じぶん当てクイズ", text, url}); return; } }catch{ return; }
+  try{ await navigator.clipboard.writeText(text + "\n" + url); toast("リンクをコピーしました"); }
+  catch{ prompt("このリンクを送ってね", url); }
+}
+
+/* ---------- start ---------- */
+try { await initBackend(); }
+catch(e){ $("main").innerHTML = `<p class="err">接続できませんでした。Firebase の設定を確認してね。</p>`; return; }
+initId();
+let param = null; try{ param = new URLSearchParams(location.search).get("room")?.toUpperCase() || null; }catch{}
+const saved = store.get("jq_room");
+const target = param || saved;
+if (target){
+  const r = await backend.get("rooms/"+target);
+  if (r?.players?.[pid]) enter(target);
+  else homeScreen(r ? target : "", r ? "" : (param ? `グループ「${target}」が見つかりません` : ""));
+} else homeScreen();
+})().catch(e => {
+  const m = document.getElementById("main");
+  if (m && !m.children.length) m.innerHTML = '<p class="err">この画面ではうまく動きませんでした。ブラウザで開いてみてね。</p>';
+  console.warn(e);
+});
+</script>
+</body>
+</html>
