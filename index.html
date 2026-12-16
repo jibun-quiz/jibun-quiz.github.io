@@ -200,7 +200,8 @@ const THEMES = [
     ["好きな飲み物は？", "ほうじ茶ラテ"]
   ]}
 ];
-const QUIZ_PER_ROUND = 6;   // 1ラウンドのクイズの問題数（人数がもっと多いときは全員1問ずつ）
+const QUIZ_PER_ROUND = 6;   // 1ラウンドのクイズの問題数
+const ANS_PER_PERSON = 3;   // 1人が1ラウンドで答える具体的な質問の数
 const INTRO_SEC = 30;       // 自己紹介の目安時間（秒）
 const COLORS = ["#f7c59f","#a9d8f5","#c6e6a0","#f3b6cf","#d7c4f2","#fde27a","#9fe0d3","#f5b38a"];
 
@@ -588,8 +589,6 @@ function leaveRoom(){
   store.del("jq_room"); try{ history.replaceState(null, "", location.pathname); }catch{}
   homeScreen();
 }
-/* 1人あたりの具体質問の数：クイズが QUIZ_PER_ROUND 問そろうように */
-const perPerson = n => Math.max(1, Math.ceil(QUIZ_PER_ROUND / n));
 async function startGame(){
   const gp = players().map(p => p.id);
   if (gp.length < 3) return;
@@ -597,22 +596,17 @@ async function startGame(){
   await startRound(0, gp);
 }
 async function startRound(r, gp = room.gp){
-  const k = Math.min(perPerson(gp.length), THEMES[r].qs.length);
+  const k = Math.min(ANS_PER_PERSON, THEMES[r].qs.length);
   const rq = shuffle([...THEMES[r].qs.keys()]).slice(0, k);
   await backend.update(R(), {["rq/r"+r]: rq, round:r, qi:0, introOrder: shuffle([...gp]), introI:0, phase:"intro"});
 }
 async function startQuiz(){
   const pool = (room.gp||[]).filter(hasAns);
   if (pool.length < 3) return;
-  const k = rqs().length, n = pool.length, total = Math.min(n * k, Math.max(QUIZ_PER_ROUND, n));
-  // 全員が同じくらいの回数ずつ出題される：1周ごとに全員を1回ずつ（順番はランダム）
-  const qOf = Object.fromEntries(pool.map(p => [p, shuffle([...Array(k).keys()])]));
-  const order = [];
-  for (let c=0; c<k && order.length < total; c++){
-    const cyc = shuffle([...pool]);
-    if (order.length && cyc[0] === order.at(-1).p) [cyc[0], cyc[1]] = [cyc[1], cyc[0]];  // 同じ人が連続しない
-    for (const p of cyc){ if (order.length < total) order.push({p, j: qOf[p][c]}); }
-  }
+  // 全員の回答（人数 × ANS_PER_PERSON 個）の中から、ランダムに QUIZ_PER_ROUND 問を選ぶ。
+  // 誰が何回出るかもランダムなので、消去法では当てられない
+  const all = pool.flatMap(p => rqs().map((_, j) => ({p, j})));
+  const order = shuffle(all).slice(0, QUIZ_PER_ROUND);
   await backend.update(R(), {["orders/"+rk()]: order, qi:0, phase:"play"});
 }
 async function share(){
