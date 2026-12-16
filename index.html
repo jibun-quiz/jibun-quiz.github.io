@@ -203,7 +203,7 @@ const THEMES = [
 const QUIZ_PER_ROUND = 6;   // 1ラウンドのクイズの問題数
 const ANS_PER_PERSON = 3;   // 1人が1ラウンドで答える具体的な質問の数
 const INTRO_SEC = 30;       // 自己紹介の目安時間（秒）
-const ANSWER_SEC = 180;    // 回答タイムの制限時間（秒）。過ぎると回答できない
+const ANSWER_SEC = 60;     // 回答タイムの制限時間（秒）。過ぎると回答できない
 const COLORS = ["#f7c59f","#a9d8f5","#c6e6a0","#f3b6cf","#d7c4f2","#fde27a","#9fe0d3","#f5b38a"];
 
 /* ---------- small helpers ---------- */
@@ -414,7 +414,7 @@ function ansTimer(onUp){
     if (!$("abar")) return clearInterval(timerT);
     const left = ansLeft();
     $("abar").style.width = (left/ANSWER_SEC*100) + "%";
-    $("abar").style.background = left <= 30 ? "var(--pink)" : "";
+    $("abar").style.background = left <= 10 ? "var(--pink)" : "";
     $("aleft").textContent = left > 0 ? `のこり ${fmt(left)}` : "時間切れ！⏰";
     if (left <= 0){ clearInterval(timerT); onUp(); }
   };
