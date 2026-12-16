@@ -209,11 +209,16 @@ const COLORS = ["#f7c59f","#a9d8f5","#c6e6a0","#f3b6cf","#d7c4f2","#fde27a","#9f
 /* ---------- small helpers ---------- */
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* URL に ?test をつけると、Firebase を使わない「テストモード」（1台で複数人を試せる。&p=1 などでプレイヤーを分ける） */
+let QS = null; try{ QS = new URLSearchParams(location.search); }catch{}
+const TEST = !!QS?.has("test"), TP = QS?.get("p") || "";
+const SFX = TEST ? "_t" + TP : "";
 const store = {
-  get(k, session){ try{ return (session ? sessionStorage : localStorage).getItem(k); }catch{ return null; } },
-  set(k, v, session){ try{ (session ? sessionStorage : localStorage).setItem(k, v); }catch{} },
-  del(k){ try{ localStorage.removeItem(k); }catch{} }
+  get(k, session){ try{ return (session ? sessionStorage : localStorage).getItem(k + SFX); }catch{ return null; } },
+  set(k, v, session){ try{ (session ? sessionStorage : localStorage).setItem(k + SFX, v); }catch{} },
+  del(k){ try{ localStorage.removeItem(k + SFX); }catch{} }
 };
+const pageURL = extra => { const q = [TEST ? "test" : "", TEST && TP ? "p=" + TP : "", extra].filter(Boolean).join("&"); return location.pathname + (q ? "?" + q : ""); };
 const memNotes = {};
 function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.remove("show"),1800); }
 function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
@@ -227,7 +232,7 @@ function confetti(){
 /* ---------- backend: Firebase (online) or localStorage (test) ---------- */
 let backend;
 async function initBackend(){
-  if (FIREBASE_CONFIG){
+  if (FIREBASE_CONFIG && !TEST){
     const fa = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
     const fd = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js");
     const db = fd.getDatabase(fa.initializeApp(FIREBASE_CONFIG));
@@ -323,7 +328,7 @@ function homeScreen(prefill = "", errMsg = ""){
     ${prefill ? `<p class="note">招待されたグループのコードが入っています</p>` : ""}
     <div class="row2"><input id="code" maxlength="4" placeholder="ABCD" value="${esc(prefill)}" autocomplete="off"><button class="btn yellow" id="joinBtn">参加</button></div>
     <p class="err" id="err">${esc(errMsg)}</p>
-    <p class="mode">${backend.online ? "オンライン" : "テストモード：同じブラウザのタブ同士で動作中"}</p>`);
+    <p class="mode">${backend.online ? "オンライン" : "テストモード：このブラウザの中だけで動作中"}</p>`);
   const getName = () => { const n = $("name").value.trim(); if (!n){ $("err").textContent = "ニックネームを入れてね"; $("name").focus(); } else store.set("jq_name", n); return n; };
   $("createBtn").onclick = async () => { const n = getName(); if (n) await createRoom(n); };
   $("joinBtn").onclick = async () => { const n = getName(); const c = $("code").value.trim().toUpperCase(); if (!n) return; if (c.length !== 4){ $("err").textContent = "4文字のコードを入れてね"; return; } await joinRoom(c, n); };
@@ -600,7 +605,7 @@ function render(){
 /* ---------- actions ---------- */
 function enter(c){
   code = c; store.set("jq_room", c); curKey = "";
-  try{ history.replaceState(null, "", location.pathname + "?room=" + c); }catch{}
+  try{ history.replaceState(null, "", pageURL("room=" + c)); }catch{}
   unwatch?.(); unwatch = backend.watch(c, r => { room = r; render(); });
 }
 async function createRoom(name){
@@ -619,7 +624,7 @@ async function joinRoom(c, name){
 }
 function leaveRoom(){
   unwatch?.(); unwatch = null; room = null; code = null; editing = false; clearInterval(timerT);
-  store.del("jq_room"); try{ history.replaceState(null, "", location.pathname); }catch{}
+  store.del("jq_room"); try{ history.replaceState(null, "", pageURL("")); }catch{}
   homeScreen();
 }
 async function startGame(){
@@ -649,7 +654,7 @@ async function startQuiz(){
   await backend.update(R(), {["orders/"+rk()]: order, qi:0, phase:"play"});
 }
 async function share(){
-  const url = location.origin + location.pathname + "?room=" + code;
+  const url = location.origin + pageURL("room=" + code);
   const text = `じぶん当てクイズで遊ぼう！グループコード：${code}`;
   try{ if (navigator.share){ await navigator.share({title:"じぶん当てクイズ", text, url}); return; } }catch{ return; }
   try{ await navigator.clipboard.writeText(text + "\n" + url); toast("リンクをコピーしました"); }
@@ -660,7 +665,7 @@ async function share(){
 try { await initBackend(); }
 catch(e){ $("main").innerHTML = `<p class="err">接続できませんでした。Firebase の設定を確認してね。</p>`; return; }
 initId();
-let param = null; try{ param = new URLSearchParams(location.search).get("room")?.toUpperCase() || null; }catch{}
+const param = QS?.get("room")?.toUpperCase() || null;
 const saved = store.get("jq_room");
 const target = param || saved;
 if (target){
