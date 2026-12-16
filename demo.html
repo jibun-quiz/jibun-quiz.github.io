@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>じぶん当てクイズ デモ</title>
+<style>
+:root{ --bg:#e6ecf7; --ink:#1d2433; --sub:#6b7488; --line:#1d2433; --card:#fff; --yellow:#fde27a; }
+@media (prefers-color-scheme: dark){ :root{ color-scheme: dark; --bg:#10141d; --ink:#f1f4fa; --sub:#a3abbd; --line:#f1f4fa; --card:#232a39; --yellow:#e9c95a; } }
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;min-height:100vh}
+header{max-width:1240px;margin:0 auto;padding:20px 16px 8px;display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 20px}
+h1{font-size:20px}
+header p{font-size:13px;color:var(--sub);line-height:1.7;flex:1;min-width:260px}
+.btns{display:flex;gap:8px}
+button,a.b{font:inherit;font-size:14px;font-weight:700;border:2px solid var(--line);border-radius:12px;padding:8px 14px;background:var(--card);color:var(--ink);cursor:pointer;text-decoration:none;box-shadow:0 3px 0 var(--line)}
+button:active{transform:translateY(3px);box-shadow:none}
+.phones{display:flex;gap:18px;justify-content:center;padding:12px 16px 28px;overflow-x:auto}
+.ph{flex:none;display:flex;flex-direction:column;align-items:center;gap:8px}
+.ph span{font-size:13px;font-weight:800;background:var(--yellow);color:#1d2433;border:2px solid var(--line);border-radius:999px;padding:2px 12px}
+iframe{width:375px;height:740px;border:3px solid var(--line);border-radius:28px;background:#eef3fb}
+@media (max-width:700px){ .phones{justify-content:flex-start;scroll-snap-type:x mandatory} .ph{scroll-snap-align:center} iframe{width:calc(100vw - 48px);max-width:375px} }
+</style>
+</head>
+<body>
+<header>
+  <h1>じぶん当てクイズ デモ</h1>
+  <p>1台で3人分を操作して試せるデモです。左のプレイヤー1が「グループをつくる」→ ほかの2人が表示されたコードで参加 → プレイヤー1が「ゲームスタート」。データはこのブラウザの中だけに保存され、本番のグループには影響しません。</p>
+  <div class="btns"><button id="reset">最初からやり直す</button><a class="b" href="./">本番のページへ</a></div>
+</header>
+<div class="phones">
+  <div class="ph"><span>プレイヤー1（ホスト）</span><iframe src="./?test&p=1" title="プレイヤー1"></iframe></div>
+  <div class="ph"><span>プレイヤー2</span><iframe src="./?test&p=2" title="プレイヤー2"></iframe></div>
+  <div class="ph"><span>プレイヤー3</span><iframe src="./?test&p=3" title="プレイヤー3"></iframe></div>
+</div>
+<script>
+document.getElementById("reset").onclick = () => {
+  try { Object.keys(localStorage).filter(k => k === "jq_local_db" || /_t\d*$/.test(k) || k.startsWith("jq_note_")).forEach(k => localStorage.removeItem(k)); } catch {}
+  try { Object.keys(sessionStorage).filter(k => /_t\d*$/.test(k)).forEach(k => sessionStorage.removeItem(k)); } catch {}
+  document.querySelectorAll("iframe").forEach((f, i) => f.src = "./?test&p=" + (i + 1) + "&r=" + Date.now());
+};
+</script>
+</body>
+</html>
