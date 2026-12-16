@@ -603,10 +603,16 @@ async function startRound(r, gp = room.gp){
 async function startQuiz(){
   const pool = (room.gp||[]).filter(hasAns);
   if (pool.length < 3) return;
-  // 全員の回答（人数 × ANS_PER_PERSON 個）の中から、ランダムに QUIZ_PER_ROUND 問を選ぶ。
-  // 誰が何回出るかもランダムなので、消去法では当てられない
-  const all = pool.flatMap(p => rqs().map((_, j) => ({p, j})));
-  const order = shuffle(all).slice(0, QUIZ_PER_ROUND);
+  // ① まず全員から1問ずつ（全員が必ず1回は出題される）
+  // ② 残りの枠は、残っている回答からランダムに選ぶ（誰が2回目・3回目に出るかはランダム）
+  // 人数が多いときは「人数+1」問にして、必ず誰かが2回出るようにする（1人1回ずつだと最後の人が消去法でわかるため）
+  const total = Math.min(pool.length * rqs().length, Math.max(QUIZ_PER_ROUND, pool.length + 1));
+  const rest = [], first = pool.map(p => {
+    const js = shuffle(rqs().map((_, j) => j));
+    js.slice(1).forEach(j => rest.push({p, j}));
+    return {p, j: js[0]};
+  });
+  const order = shuffle([...first, ...shuffle(rest).slice(0, total - first.length)]);
   await backend.update(R(), {["orders/"+rk()]: order, qi:0, phase:"play"});
 }
 async function share(){
