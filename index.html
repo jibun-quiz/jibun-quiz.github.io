@@ -203,7 +203,6 @@ const THEMES = [
 ];
 const QUIZ_PER_ROUND = 6;   // 1ラウンドのクイズの問題数
 const ANS_PER_PERSON = 3;   // 1人が1ラウンドで答える具体的な質問の数
-const ANSWER_SEC = 60;     // 回答タイムの制限時間（秒）。過ぎると回答できない
 const COLORS = ["#f7c59f","#a9d8f5","#c6e6a0","#f3b6cf","#d7c4f2","#fde27a","#9fe0d3","#f5b38a"];
 
 /* ---------- small helpers ---------- */
@@ -389,7 +388,7 @@ function introUpdate(){
   const next = () => {
     if ((room.introI || 0) !== i) return;
     $("ibottom").querySelectorAll("button").forEach(b => b.disabled = true);
-    backend.update(R(), last ? {phase:"answer", ansDeadline: Date.now() + ANSWER_SEC*1000} : {introI: i+1});
+    backend.update(R(), last ? {phase:"answer"} : {introI: i+1});
   };
   $("ibottom").innerHTML = sp === pid
     ? `<button class="btn" id="doneSpk">話し終わった！</button>`
@@ -399,75 +398,49 @@ function introUpdate(){
   if ($("skipSpk")) $("skipSpk").onclick = next;
 }
 
-/* --- ② 回答タイム（制限時間つき） --- */
-const ansLeft = () => Math.max(0, ((room?.ansDeadline || 0) - Date.now()) / 1000);
-const timeUp = () => ansLeft() <= 0;
-const fmt = sec => { const c = Math.ceil(sec); return `${Math.floor(c/60)}:${String(c%60).padStart(2,"0")}`; };
-function ansTimer(onUp){
-  clearInterval(timerT);
-  const tick = () => {
-    if (!$("abar")) return clearInterval(timerT);
-    const left = ansLeft();
-    $("abar").style.width = (left/ANSWER_SEC*100) + "%";
-    $("abar").style.background = left <= 10 ? "var(--pink)" : "";
-    $("aleft").textContent = left > 0 ? `のこり ${fmt(left)}` : "時間切れ！⏰";
-    if (left <= 0){ clearInterval(timerT); onUp(); }
-  };
-  tick(); timerT = setInterval(tick, 300);
-}
-const timerHTML = `<div class="timer"><i id="abar" style="width:100%"></i></div><p class="tleft" id="aleft"></p>`;
-async function sendAnswers(auto){
+/* --- ② 回答タイム（時間制限なし：書けたら本人が「回答を送信」を押す） --- */
+async function sendAnswers(){
   const ans = rqs().map((_,j) => ($("a"+j)?.value || "").trim());
   const empty = ans.findIndex(x => !x);
-  if (empty >= 0){ if (!auto){ $("a"+empty).focus(); toast("全部の質問に答えてね"); } return false; }
+  if (empty >= 0){ $("a"+empty).focus(); toast("全部の質問に答えてね"); return false; }
   editing = false;
+  $("sendBtn").disabled = true;
   await backend.set(R()+"/ans/"+rk()+"/"+pid, ans);
-  toast(auto ? "時間になったので送信しました" : "送信しました！");
+  toast("送信しました！");
   return true;
 }
 function answerForm(){
   const a = ansOf(pid) || [];
   show(`
     ${roundTag()}
-    ${timerHTML}
-    <p class="tag" style="text-align:left;margin-bottom:14px">${Math.round(ANSWER_SEC/60)}分以内に答えてね！時間をすぎると回答できません。<br>答えはクイズまで誰のものか秘密🤫</p>
+    <p class="tag" style="text-align:left;margin-bottom:14px">3つの質問に答えて、書けたら「回答を送信」を押してね！<br>答えはクイズまで誰のものか秘密🤫</p>
     ${rqs().map((q,j)=>`<div class="field"><label>Q${j+1}. ${esc(theme().qs[q][0])}</label><input id="a${j}" maxlength="30" placeholder="例：${esc(theme().qs[q][1])}" value="${esc(a[j]||"")}" autocomplete="off"></div>`).join("")}
     <div class="bottom"><button class="btn" id="sendBtn">回答を送信</button></div>`);
-  $("sendBtn").onclick = () => { if (timeUp()){ toast("時間切れです"); render(); return; } sendAnswers(false); };
-  // 時間切れ：全部書けていれば自動で送信、書けていなければこのラウンドは回答なし
-  ansTimer(async () => {
-    document.querySelectorAll(".field input, #sendBtn").forEach(e => e.disabled = true);
-    const sent = await sendAnswers(true);
-    if (!sent) toast("時間切れ！このラウンドは回答なしです");
-    editing = false; render();
-  });
+  $("sendBtn").onclick = () => sendAnswers();
 }
 function answerWait(){
   show(`
     ${roundTag()}
-    ${timerHTML}
     <p class="ask" style="margin-top:4px" id="ahead"></p>
     <div class="plist" id="alist"></div>
     <div class="bottom" id="abottom"></div>`);
   answerUpdate();
-  ansTimer(() => answerUpdate());
 }
 function answerUpdate(){
-  const gp = room.gp || [], done = gp.filter(hasAns), up = timeUp();
-  const all = done.length === gp.length, ready = all || (up && done.length >= 3);
-  $("ahead").textContent = all ? "全員の回答がそろいました！" : up ? "時間切れ！" : "みんなの回答を待っています";
+  const gp = room.gp || [], done = gp.filter(hasAns);
+  const all = done.length === gp.length;
+  $("ahead").textContent = all ? "全員の回答がそろいました！" : "みんなの回答を待っています";
   $("alist").innerHTML = gp.map(id => `
     <div class="prow">${avatar(id,"sm")}<span class="nm">${esc(P(id).name)}${id===pid?'<span class="badge">あなた</span>':''}</span>
-    <span class="st ${hasAns(id)?"ok":""}">${hasAns(id)?"回答ずみ ✓":up?"時間切れ":"回答中…"}</span></div>`).join("");
+    <span class="st ${hasAns(id)?"ok":""}">${hasAns(id)?"回答ずみ ✓":"回答中…"}</span></div>`).join("");
   $("abottom").innerHTML = (isHost()
-    ? `<button class="btn" id="quizBtn" ${ready?"":"disabled"}>${!all && up ? `回答した${done.length}人でクイズスタート` : "クイズスタート"}</button>
-       ${up && done.length < 3 ? `<p class="note">回答した人が3人未満なので、クイズができません</p><button class="btn ghost" id="extendBtn">時間を1分延長する</button>` : ""}`
-    : `<p class="wait">${ready ? "ホストがクイズを始めます" : up ? "ホストの操作を待っています" : "回答がそろうのを待っています"} ${dots}</p>`)
-    + (gp.includes(pid) && !up ? `<button class="link" id="editBtn">自分の回答を直す</button>` : "");
-  if (isHost()){
-    $("quizBtn").onclick = startQuiz;
-    if ($("extendBtn")) $("extendBtn").onclick = () => backend.update(R(), {ansDeadline: Date.now() + 60000});
-  }
+    ? (all
+        ? `<button class="btn" id="quizBtn">クイズスタート</button>`
+        : `<button class="btn" disabled>全員の回答を待っています</button>`
+          + (done.length >= 3 ? `<button class="link" id="quizBtn">（ホスト）回答した${done.length}人でクイズスタート</button>` : ""))
+    : `<p class="wait">${all ? "ホストがクイズを始めます" : "回答がそろうのを待っています"} ${dots}</p>`)
+    + (gp.includes(pid) ? `<button class="link" id="editBtn">自分の回答を直す</button>` : "");
+  if ($("quizBtn")) $("quizBtn").onclick = startQuiz;
   if ($("editBtn")) $("editBtn").onclick = () => { editing = true; render(); };
 }
 
@@ -568,7 +541,7 @@ function keyOf(){
   switch (room.phase){
     case "lobby":    return "lobby";
     case "intro":    return "intro-" + g;
-    case "answer":   return ((room.gp||[]).includes(pid) && !timeUp() && (editing || !hasAns(pid))) ? "aform-" + g : "await-" + g;
+    case "answer":   return ((room.gp||[]).includes(pid) && (editing || !hasAns(pid))) ? "aform-" + g : "await-" + g;
     case "play":     return "play-" + g + "-" + room.qi;
     case "reveal":   return "reveal-" + g + "-" + room.qi;
     case "roundEnd": return "rend-" + g;
@@ -582,7 +555,7 @@ function render(){
   if (k === curKey){
     if (k === "lobby") lobbyUpdate();
     else if (k.startsWith("intro")) introUpdate();
-    else if (k.startsWith("await")) { answerUpdate(); ansTimer(() => answerUpdate()); }
+    else if (k.startsWith("await")) answerUpdate();
     else if (k.startsWith("play")) playUpdate();
     return;
   }
