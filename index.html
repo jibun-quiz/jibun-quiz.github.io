@@ -203,7 +203,6 @@ const THEMES = [
 ];
 const QUIZ_PER_ROUND = 6;   // 1ラウンドのクイズの問題数
 const ANS_PER_PERSON = 3;   // 1人が1ラウンドで答える具体的な質問の数
-const INTRO_SEC = 30;       // 自己紹介の目安時間（秒）
 const ANSWER_SEC = 60;     // 回答タイムの制限時間（秒）。過ぎると回答できない
 const COLORS = ["#f7c59f","#a9d8f5","#c6e6a0","#f3b6cf","#d7c4f2","#fde27a","#9fe0d3","#f5b38a"];
 
@@ -362,7 +361,7 @@ function lobbyUpdate(){
 }
 
 /* --- ① 自己紹介タイム --- */
-let timerT = null, introSeen = -1, introStart = 0;
+let timerT = null;
 function introScreen(){
   const order = room.introOrder || [];
   const inGame = (room.gp||[]).includes(pid);
@@ -370,8 +369,6 @@ function introScreen(){
     ${roundTag()}
     <div class="prompt"><small>自己紹介タイム：順番に口で答えてね</small><b>${esc(theme().intro)}</b></div>
     <div class="spk" id="spk"></div>
-    <div class="timer"><i id="tbar" style="width:100%"></i></div>
-    <p class="tleft" id="tleft"></p>
     <p class="note" style="text-align:left;margin:6px 0 0">${inGame ? "📝 聞きながらメモしよう。あとのクイズで、メモが選択肢の横に出てきます（メモは自分にしか見えません）" : "👀 観戦中です"}</p>
     <div class="notes">${order.map((id,k) => `
       <div class="nrow" data-k="${k}">${avatar(id,"sm")}<span class="nm2">${esc(P(id).name)}</span>
@@ -379,30 +376,27 @@ function introScreen(){
       </div>`).join("")}</div>
     <div class="bottom" id="ibottom"></div>`);
   document.querySelectorAll(".nrow input").forEach(inp => inp.oninput = () => setNote(inp.dataset.id, inp.value));
-  introSeen = -1;
   introUpdate();
 }
 function introUpdate(){
   const order = room.introOrder || [], i = room.introI || 0, sp = order[i];
-  if (i !== introSeen){ introSeen = i; introStart = Date.now(); }
   document.querySelectorAll(".nrow").forEach(r => { const k = +r.dataset.k; r.classList.toggle("now", k===i); r.classList.toggle("done", k<i); });
   $("spk").innerHTML = sp === pid
-    ? `${avatar(sp)}<div class="who2">あなたの番です！🎤<small>みんなに向かって、口で答えてね</small></div>`
+    ? `${avatar(sp)}<div class="who2">あなたの番です！🎤<small>話し終わったら、下のボタンを押してね</small></div>`
     : `${avatar(sp)}<div class="who2">${esc(P(sp).name)}さんの番<small>${i+1} / ${order.length}人目</small></div>`;
   const last = i >= order.length - 1;
-  $("ibottom").innerHTML = isHost()
-    ? `<button class="btn" id="nextSpk">${last ? "回答タイムへ" : "次の人へ"}</button>`
-    : `<p class="wait">ホストが進めます ${dots}</p>`;
-  if (isHost()) $("nextSpk").onclick = () => backend.update(R(), last ? {phase:"answer", ansDeadline: Date.now() + ANSWER_SEC*1000} : {introI: i+1});
-  clearInterval(timerT);
-  const tick = () => {
-    const left = Math.max(0, INTRO_SEC - (Date.now() - introStart)/1000);
-    if (!$("tbar")) return clearInterval(timerT);
-    $("tbar").style.width = (left/INTRO_SEC*100) + "%";
-    $("tleft").textContent = left > 0 ? `のこり ${Math.ceil(left)}秒` : "時間です！⏰";
-    if (left <= 0) clearInterval(timerT);
+  // 話している本人が「話し終わった」を押すと次の人へ（ホストも念のため進められる）
+  const next = () => {
+    if ((room.introI || 0) !== i) return;
+    $("ibottom").querySelectorAll("button").forEach(b => b.disabled = true);
+    backend.update(R(), last ? {phase:"answer", ansDeadline: Date.now() + ANSWER_SEC*1000} : {introI: i+1});
   };
-  tick(); timerT = setInterval(tick, 300);
+  $("ibottom").innerHTML = sp === pid
+    ? `<button class="btn" id="doneSpk">話し終わった！</button>`
+    : `<p class="wait">${esc(P(sp).name)}さんが話し終わるのを待っています ${dots}</p>`
+      + (isHost() ? `<button class="link" id="skipSpk">（ホスト）${last ? "回答タイムへ進む" : "次の人へ進む"}</button>` : "");
+  if ($("doneSpk")) $("doneSpk").onclick = next;
+  if ($("skipSpk")) $("skipSpk").onclick = next;
 }
 
 /* --- ② 回答タイム（制限時間つき） --- */
