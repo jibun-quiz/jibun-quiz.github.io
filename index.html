@@ -137,6 +137,10 @@ input::placeholder{color:var(--sub)}
 .rlist span{font-size:12px;border:2px solid var(--line);border-radius:999px;padding:2px 10px;background:var(--card);color:var(--sub)}
 .rlist span.on{background:var(--yellow);color:#1d2433;font-weight:800}
 .rlist span.past{background:var(--green);color:#1d2433}
+
+.duo{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.duo .big{width:80px;height:80px;font-size:32px}
+.kiga{font-size:17px;font-weight:800;color:var(--pink);margin:-4px 0 0;animation:pop .5s .2s cubic-bezier(.3,1.6,.5,1) both}
 </style>
 </head>
 <body>
@@ -293,12 +297,21 @@ function roundTag(){
   const t = theme();
   return `<span class="theme">${t.icon} ラウンド ${room.round+1} / ${THEMES.length}｜${t.name}</span>`;
 }
+// 同じ答えかどうか：前後の空白・全角半角・大文字小文字・ひらがな/カタカナの違いは無視する
+const norm = x => String(x ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, "")
+  .replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+// その問題と「同じ答え」を書いた人（出題された本人が先頭）
+function ownersOf(r, o){
+  const all = room.ans?.[r] || {}, gp = room.gp || [], key = norm(all[o.p]?.[o.j]);
+  return [o.p, ...Object.keys(all).filter(id => id !== o.p && gp.includes(id) && key && norm(all[id]?.[o.j]) === key)];
+}
+const names = ids => ids.map(id => esc(P(id).name) + "さん").join(" と ");
 function scores(){
   const s = {}; (room.gp || []).forEach(id => s[id] = 0);
   for (const r in (room.orders || {})){
     (room.orders[r] || []).forEach((o, q) => {
-      const v = room.votes?.[r+"q"+q] || {};
-      for (const id in v) if (v[id] === o.p && id in s) s[id]++;
+      const v = room.votes?.[r+"q"+q] || {}, own = ownersOf(r, o);
+      for (const id in v) if (own.includes(v[id]) && id in s) s[id]++;
     });
   }
   return s;
@@ -449,7 +462,7 @@ const qKey = () => rk() + "q" + (room.qi || 0);
 function playScreen(){
   const order = room.orders[rk()], i = room.qi || 0, o = order[i];
   const gp = room.gp || [], pool = Object.keys(room.ans?.[rk()] || {}).filter(id => gp.includes(id));
-  const inGame = gp.includes(pid), mine = o.p === pid;
+  const inGame = gp.includes(pid), mine = ownersOf(rk(), o).includes(pid);
   const opts = pool.filter(id => id !== pid);
   show(`
     ${roundTag()}
@@ -469,7 +482,7 @@ function playScreen(){
 const sentReveal = {};
 function playUpdate(){
   const o = room.orders[rk()][room.qi || 0];
-  const voters = (room.gp||[]).filter(id => id !== o.p), v = room.votes?.[qKey()] || {};
+  const own = ownersOf(rk(), o), voters = (room.gp||[]).filter(id => !own.includes(id)), v = room.votes?.[qKey()] || {};
   const n = voters.filter(id => v[id]).length;
   const myVote = v[pid];
   document.querySelectorAll(".opt").forEach(b => { b.classList.toggle("pick", b.dataset.id===myVote); b.classList.toggle("dim", !!myVote && b.dataset.id!==myVote); });
@@ -484,25 +497,27 @@ function playUpdate(){
 function revealScreen(){
   const order = room.orders[rk()], i = room.qi || 0, o = order[i], v = room.votes?.[qKey()] || {};
   const myVote = v[pid], inGame = (room.gp||[]).includes(pid);
-  const hits = Object.keys(v).filter(id => v[id] === o.p);
+  const own = ownersOf(rk(), o), duo = own.length > 1, ok = id => own.includes(id);
+  const hits = Object.keys(v).filter(id => !ok(id) && ok(v[id]));
   let mid = "";
-  if (o.p === pid) mid = `<p class="verdict ok">あなたでした！</p><p class="ans">${hits.length}人に当てられました</p>`;
-  else if (myVote === o.p) mid = `<p class="verdict ok">正解！</p><span class="pt">+1pt</span>`;
+  if (ok(pid)) mid = `<p class="verdict ok">あなたでした！</p><p class="ans">${duo ? `${names(own.filter(id => id !== pid))}も同じ答え！<br>` : ""}${hits.length}人に当てられました</p>`;
+  else if (ok(myVote)) mid = `<p class="verdict ok">正解！</p><span class="pt">+1pt</span>`;
   else if (inGame) mid = `<p class="verdict ng">ざんねん！</p><p class="ans">${myVote ? `あなたの予想：${esc(P(myVote).name)}さん` : "投票しませんでした"}</p>`;
   const last = i >= order.length - 1;
   show(`
     ${roundTag()}
     <div class="res">
       <p class="drum">「${esc(ansOf(o.p)?.[o.j])}」は…</p>
-      ${avatar(o.p,"big")}
-      <p class="who">${esc(P(o.p).name)}さん</p>
+      ${duo ? `<div class="duo">${own.map(id => avatar(id,"big")).join("")}</div>
+      <p class="who">${names(own)}でした！</p><p class="kiga">気が合うね✨</p>`
+        : `${avatar(o.p,"big")}<p class="who">${esc(P(o.p).name)}さん</p>`}
       ${mid}
       <p class="hits">当てた人：${hits.length ? hits.map(id=>esc(P(id).name)).join("、") : "だれもいない！"}</p>
-      <div class="bubble">🎤 <b>${esc(P(o.p).name)}さん</b>、この回答についてひとこと！<br><span style="color:var(--sub);font-size:13px">自己紹介で話したことと、つながってた？</span></div>
+      <div class="bubble">🎤 ${duo ? `<b>${names(own)}</b>、ひとりずつひとこと！` : `<b>${esc(P(o.p).name)}さん</b>、この回答についてひとこと！`}<br><span style="color:var(--sub);font-size:13px">自己紹介で話したことと、つながってた？</span></div>
     </div>
     <div class="bottom">${isHost() ? `<button class="btn" id="nextBtn">${last ? "ラウンドの結果へ" : "次の問題へ"}</button>`
       : `<p class="wait">ホストが次へ進むのを待っています ${dots}</p>`}</div>`);
-  if (myVote === o.p) confetti();
+  if (ok(myVote) && !ok(pid)) confetti();
   if (isHost()) $("nextBtn").onclick = () => backend.update(R(), last ? {phase:"roundEnd"} : {phase:"play", qi:i+1});
 }
 
@@ -609,16 +624,22 @@ async function startRound(r, gp = room.gp){
 async function startQuiz(){
   const pool = (room.gp||[]).filter(hasAns);
   if (pool.length < 3) return;
-  // ① まず全員から1問ずつ（全員が必ず1回は出題される）
+  // 同じ質問に同じ答えを書いた人がいる場合は、1問としてまとめる（同じ問題が2回出ないように）
+  const key = o => o.j + "|" + norm(ansOf(o.p)[o.j]), used = new Set(), covered = new Set();
+  const take = o => { used.add(key(o)); ownersOf(rk(), o).forEach(id => covered.add(id)); return o; };
+  // ① まず全員から1問ずつ（全員が必ず1回は出題される。同じ答えの人どうしは1問でOK）
+  const first = [];
+  for (const p of shuffle([...pool])){
+    if (covered.has(p)) continue;
+    const j = shuffle(rqs().map((_, j) => j)).find(j => !used.has(key({p, j})));
+    if (j !== undefined) first.push(take({p, j}));
+  }
   // ② 残りの枠は、残っている回答からランダムに選ぶ（誰が2回目・3回目に出るかはランダム）
   // 人数が多いときは「人数+1」問にして、必ず誰かが2回出るようにする（1人1回ずつだと最後の人が消去法でわかるため）
-  const total = Math.min(pool.length * rqs().length, Math.max(QUIZ_PER_ROUND, pool.length + 1));
-  const rest = [], first = pool.map(p => {
-    const js = shuffle(rqs().map((_, j) => j));
-    js.slice(1).forEach(j => rest.push({p, j}));
-    return {p, j: js[0]};
-  });
-  const order = shuffle([...first, ...shuffle(rest).slice(0, total - first.length)]);
+  const rest = [];
+  shuffle(pool.flatMap(p => rqs().map((_, j) => ({p, j})))).forEach(o => { if (!used.has(key(o))){ used.add(key(o)); rest.push(o); } });
+  const total = Math.min(first.length + rest.length, Math.max(QUIZ_PER_ROUND, pool.length + 1));
+  const order = shuffle([...first, ...rest.slice(0, total - first.length)]);
   await backend.update(R(), {["orders/"+rk()]: order, qi:0, phase:"play"});
 }
 async function share(){
